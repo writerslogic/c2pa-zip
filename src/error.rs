@@ -17,7 +17,7 @@ pub enum Error {
     /// A ZIP entry name was not valid UTF-8.
     NonUtf8Name,
     /// A collection member name contains a forbidden `.` or `..` URI path
-    /// segment.
+    /// segment, or a `?` that would form a query component.
     InvalidMemberPath(String),
     /// A streamed entry's data descriptor is missing or inconsistent with its
     /// central-directory record.
@@ -25,6 +25,11 @@ pub enum Error {
     /// The central-directory binding is split around the manifest CRC-32 and
     /// cannot be represented as one contiguous range.
     NonContiguousCentralDirectoryHash,
+    /// An OPC `[Content_Types].xml` could not be edited to declare the C2PA
+    /// media type: it is encrypted, uses an unsupported compression method, is
+    /// not UTF-8 XML with a `Types` element, or overrides the manifest part with
+    /// another media type.
+    InvalidContentTypes,
     /// The manifest entry is compressed or encrypted. The specification
     /// requires it be stored (compression method 0) and unencrypted.
     ManifestEntryNotStoredOrEncrypted,
@@ -74,6 +79,9 @@ impl fmt::Display for Error {
             Self::NonContiguousCentralDirectoryHash => {
                 "ZIP central-directory hash requires multiple byte ranges"
             }
+            Self::InvalidContentTypes => {
+                "OPC [Content_Types].xml cannot be edited to declare the C2PA media type"
+            }
             Self::ManifestEntryNotStoredOrEncrypted => {
                 "manifest entry must be stored (compression method 0) and unencrypted"
             }
@@ -101,6 +109,7 @@ mod tests {
             Error::InvalidMemberPath("../secret".into()),
             Error::MalformedDataDescriptor,
             Error::NonContiguousCentralDirectoryHash,
+            Error::InvalidContentTypes,
             Error::ManifestEntryNotStoredOrEncrypted,
         ] {
             assert_eq!(e.code(), None, "{e:?} claimed a status code");

@@ -8,8 +8,18 @@ use crate::zip::{self, insert_zip_entry, remove_zip_entry, ZIP_MANIFEST_PATH};
 /// removed first, so calling this repeatedly leaves exactly one manifest. When
 /// no manifest is present, existing entries keep their byte offsets (the new
 /// entry is appended before the central directory).
+///
+/// For an Open Packaging Conventions package (one with `[Content_Types].xml`,
+/// e.g. DOCX, XLSX, OXPS) C2PA 2.5 requires the part to declare the media type
+/// `application/c2pa`; if it does not, that part is rewritten (stored, appended
+/// to the archive) with a `Default` element for the `c2pa` extension, so the
+/// first-pass hash covers the final bytes. Run this before computing the
+/// collection data hash; [`fill_manifest`] does not touch it.
 pub fn embed_manifest(zip: &[u8], manifest_store: &[u8]) -> Result<Vec<u8>, Error> {
     let base = remove_zip_entry(zip, ZIP_MANIFEST_PATH)?;
+    // OPC packages must declare the manifest's media type before the collection
+    // data hash is computed over the result.
+    let base = crate::opc::ensure_content_type_declared(&base)?;
     insert_zip_entry(&base, ZIP_MANIFEST_PATH, manifest_store)
 }
 

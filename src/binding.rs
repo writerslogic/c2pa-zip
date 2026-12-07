@@ -21,7 +21,10 @@ use crate::zip::{self, ZIP_MANIFEST_PATH};
 /// A member of the archive, and its complete collection-hash byte range.
 ///
 /// The `name` is the entry's path within the archive, which is the value the
-/// `uri` field of the corresponding collection entry takes.
+/// `uri` field of the corresponding collection entry takes. C2PA 2.5 requires
+/// that value to be a relative URI with no `.` or `..` segment and no query
+/// component, so entry names containing either are rejected with
+/// [`Error::InvalidMemberPath`]. A fragment (`#`) is permitted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
     /// The entry's path within the archive.
@@ -163,6 +166,19 @@ mod tests {
                 Err(Error::InvalidMemberPath(_))
             ));
         }
+    }
+
+    #[test]
+    fn a_query_component_is_rejected_but_a_fragment_is_permitted() {
+        for name in ["a?b", "dir/file.xml?x=1", "?"] {
+            let zip = build_zip(&[(name, b"x")]);
+            assert!(
+                matches!(collection_members(&zip), Err(Error::InvalidMemberPath(_))),
+                "{name}"
+            );
+        }
+        let zip = build_zip(&[("a#b", b"x")]);
+        assert_eq!(collection_members(&zip).unwrap()[0].name, "a#b");
     }
 
     #[test]

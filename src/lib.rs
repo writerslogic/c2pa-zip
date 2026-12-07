@@ -37,6 +37,8 @@
 #![warn(missing_docs)]
 mod binding;
 mod error;
+mod inflate;
+mod opc;
 mod reader;
 mod verify;
 mod writer;
@@ -50,6 +52,7 @@ mod python;
 
 pub use binding::{central_directory_range, central_directory_ranges, collection_members, Member};
 pub use error::Error;
+pub use opc::declare_c2pa_content_type;
 pub use reader::read_manifest;
 pub use verify::{verify, Compliance};
 pub use writer::{embed_manifest, fill_manifest, remove_manifest};
