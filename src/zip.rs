@@ -453,6 +453,36 @@ pub(crate) fn read_manifest_entry<'a>(
     Ok(None)
 }
 
+/// Raw view of one entry, for callers that decode its content themselves.
+pub(crate) struct RawEntry<'a> {
+    pub(crate) flags: u16,
+    pub(crate) method: u16,
+    pub(crate) uncompressed_size: usize,
+    pub(crate) raw: &'a [u8],
+}
+
+/// A named entry's general-purpose flags, compression method, declared
+/// uncompressed size and raw (still compressed) content, or `None` if absent.
+pub(crate) fn entry_for_read<'a>(
+    bytes: &'a [u8],
+    name: &str,
+) -> Result<Option<RawEntry<'a>>, Error> {
+    let layout = parse_layout(bytes)?;
+    for (i, entry) in layout.entries.iter().enumerate() {
+        if entry.name == name {
+            let range = entry_content_range(bytes, &layout, i)?;
+            let raw = bytes.get(range).ok_or(Error::Truncated)?;
+            return Ok(Some(RawEntry {
+                flags: entry.flags,
+                method: entry.method,
+                uncompressed_size: entry.uncompressed_size,
+                raw,
+            }));
+        }
+    }
+    Ok(None)
+}
+
 /// Every entry's name and complete member-binding range, in archive order.
 pub(crate) fn member_ranges(bytes: &[u8]) -> Result<Vec<(String, std::ops::Range<usize>)>, Error> {
     let layout = parse_layout(bytes)?;
@@ -468,9 +498,11 @@ pub(crate) fn member_ranges(bytes: &[u8]) -> Result<Vec<(String, std::ops::Range
 }
 
 fn validate_member_uri(name: &str) -> Result<(), Error> {
-    if name
-        .split('/')
-        .any(|segment| segment == "." || segment == "..")
+    // C2PA 2.5: a collection `uri` shall not contain a query component.
+    if name.contains('?')
+        || name
+            .split('/')
+            .any(|segment| segment == "." || segment == "..")
     {
         return Err(Error::InvalidMemberPath(name.to_string()));
     }
@@ -558,6 +590,10 @@ pub(crate) fn remove_zip_entry(bytes: &[u8], name: &str) -> Result<Vec<u8>, Erro
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    pub(crate) fn crc32_for_tests(data: &[u8]) -> u32 {
+        crc32(data)
+    }
 
     /// Build a minimal, valid ZIP with stored (uncompressed) entries so the byte
     /// layout is deterministic and the parser can be checked against known ranges.

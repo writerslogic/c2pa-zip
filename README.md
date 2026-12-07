@@ -1,12 +1,19 @@
-### c2pa-zip
+<!-- repo-header:start -->
+<img src="https://github.com/writerslogic.png?size=160" alt="c2pa-zip logo" width="120" align="left">
 
-Implements the ZIP embedding method from the [C2PA Technical Specification](https://c2pa.org/specifications/). Many document formats (EPUB, Office Open XML, OpenDocument, OpenXPS) are ZIP archives and embed a C2PA Manifest Store through this single transport.
+<h1>c2pa-zip</h1>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-zip/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/c2pa-zip/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-zip)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-zip) [![crates.io](https://img.shields.io/crates/v/c2pa-zip.svg)](https://crates.io/crates/c2pa-zip) [![License](https://img.shields.io/crates/l/c2pa-zip.svg)](#license)
+<p><strong>Project documentation and resources for C2PA Zip.</strong></p>
+
+<br clear="left">
+
+[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-zip/ci.yml?style=flat-square&labelColor=20232a&branch=main&label=CI)](https://github.com/writerslogic/c2pa-zip/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-zip?style=flat-square&labelColor=20232a&label=OpenSSF)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-zip) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/14419/badge)](https://www.bestpractices.dev/projects/14419) [![License](https://img.shields.io/github/license/writerslogic/c2pa-zip?style=flat-square&labelColor=20232a&color=007ec6&label=license)](https://github.com/writerslogic/c2pa-zip/blob/main/LICENSE-APACHE) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant%202.1-6a4c93?style=flat-square&labelColor=20232a)](https://github.com/writerslogic/c2pa-zip/blob/main/CODE_OF_CONDUCT.md) [![C2PA](https://img.shields.io/badge/standard-C2PA%20related-6a4c93?style=flat-square&labelColor=20232a)](https://c2pa.org/) [![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=flat-square&labelColor=20232a)](https://github.com/sponsors/dcondrey) <a href="https://crates.io/crates/c2pa-zip"><img src="https://img.shields.io/crates/v/c2pa-zip.svg?style=flat-square&labelColor=20232a&color=007ec6" alt="crates.io"></a> <a href="https://docs.rs/c2pa-zip"><img src="https://img.shields.io/docsrs/c2pa-zip?style=flat-square&labelColor=20232a&color=007ec6" alt="docs.rs"></a>
+[![C2PA 2.5 | Compliant](https://img.shields.io/badge/C2PA_2.5-Compliant-2ea44f?style=flat-square)](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html)
+<!-- repo-header:end -->
 
 ## Overview
 
-Implements the **ZIP embedding** method from the [C2PA Technical Specification](https://c2pa.org/specifications/). Many document formats are ZIP archives with a fixed internal layout — [EPUB](https://www.w3.org/TR/epub/), [Office Open XML](https://www.iso.org/standard/61796.html) (DOCX/XLSX/PPTX), [OpenDocument](https://www.iso.org/standard/66376.html) (ODT/ODS/ODP) and [OpenXPS](https://www.ecma-international.org/publications-and-standards/standards/ecma-376/) — and all embed a C2PA Manifest Store through this single transport.
+Implements the **ZIP embedding** method ([C2PA Technical Specification 2.5, "Embedding manifests into ZIP-based formats"](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#_embedding_manifests_into_zip_based_formats)). Many document formats are ZIP archives with a fixed internal layout — [EPUB](https://www.w3.org/TR/epub/), [Office Open XML](https://www.iso.org/standard/61796.html) (DOCX/XLSX/PPTX), [OpenDocument](https://www.iso.org/standard/66376.html) (ODT/ODS/ODP) and [OpenXPS](https://www.ecma-international.org/publications-and-standards/standards/ecma-376/) — and all embed a C2PA Manifest Store through this single transport.
 
 The Manifest Store is stored as a dedicated ZIP entry at a fixed location:
 
@@ -88,6 +95,13 @@ flow is reproducible.
 - `remove_manifest` rebuilds the archive without the manifest entry, recomputing local-header offsets and the central directory
 - `verify` reports transport-level structure only: whether the archive parses and whether a manifest is present
 - ZIP64 archives (identified by sentinel values in the EOCD or central directory) are rejected; a trailing ZIP comment is tolerated when locating the EOCD
+
+## Format notes
+
+- **OPC packages (OOXML, OpenXPS).** C2PA 2.5 requires `[Content_Types].xml` to declare `application/c2pa` for the manifest. `embed_manifest` does this when the archive has a `[Content_Types].xml` (adding `<Default Extension="c2pa" ContentType="application/c2pa"/>`, or an `Override` for `/META-INF/content_credential.c2pa` when the `c2pa` extension is mapped to another type). The edited part is rewritten as a stored entry appended to the archive, so call `embed_manifest` before computing the collection data hash; `fill_manifest` does not change it. `remove_manifest` leaves the declaration in place. Reading a deflated `[Content_Types].xml` uses a small built-in, size-bounded inflater; the pure edit is also available as `declare_c2pa_content_type`.
+- **EPUB and OOXML native signatures.** Their XML-DSig signatures do not cover the ZIP central directory, so per the specification native signing shall take place before the C2PA Manifest is introduced.
+- **Collection member URIs.** Entry names are used as collection data hash `uri` values; names containing `.`/`..` segments or a `?` (query component) are rejected.
+- **Tested formats.** Tests use synthetic EPUB-shaped and OPC-shaped archives. No real DOCX, XLSX, ODT or OXPS files are exercised, and OpenDocument and OpenXPS-specific handling is not implemented.
 
 ## Scope
 
